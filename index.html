@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hour Clock (1000 / 9999)</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <style>
+    :root {
+      --ui-bg: #0d0f12;
+      --ui-card: #151a1f;
+      --ui-text: #e8eaed;
+      --ui-muted: #9aa0a6;
+      --accent: #2b82ff;
+    }
+    html, body { height: 100%; margin: 0; background: var(--ui-bg); color: var(--ui-text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 20px; }
+    h1 { font-size: 1rem; font-weight: 600; letter-spacing:.2px; color: var(--ui-muted); margin: 0 0 12px; }
+
+    .clock-frame {
+      background: linear-gradient(180deg,#0b0b0c,#0a0a0a 40%, #0a0b0d);
+      border-radius: 18px;
+      padding: 18px 16px;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04), 0 10px 30px rgba(0,0,0,.35);
+      position: relative;
+    }
+    .achievement {
+      position:absolute; top:10px; right:12px; display:flex; align-items:center; gap:6px;
+      background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); padding:6px 10px; border-radius:999px;
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      opacity: 0; transform: translateY(-6px); transition: all .3s ease; pointer-events:none;
+    }
+    .achievement.show { opacity: 1; transform: translateY(0); }
+    .star {
+      width: 18px; height: 18px; display:inline-block;
+      background: conic-gradient(from 0deg, #ffd54f, #ffecb3, #ffd54f);
+      -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="%23000" d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>') no-repeat center / contain;
+              mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="%23000" d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>') no-repeat center / contain;
+      filter: drop-shadow(0 0 6px rgba(255, 214, 64, .7));
+    }
+    .achievement span { font-size:.85rem; color:#ffd54f; text-shadow:0 0 8px rgba(255,214,64,.4); }
+
+    .clock-screen {
+      background: radial-gradient(120% 180% at 50% 0%, #0f1114 0%, #0b0e12 45%, #090c10 100%);
+      border-radius: 14px;
+      padding: 22px 16px 14px;
+      border: 1px solid rgba(255,255,255,.06);
+      position: relative;
+      overflow: hidden;
+    }
+    .clock-glass::before {
+      content:"";
+      position:absolute; inset:0;
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0) 25%, rgba(255,255,255,0) 75%, rgba(255,255,255,.04));
+      pointer-events:none;
+    }
+    .digit {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-weight: 800;
+      font-size: clamp(42px, 10vw, 96px);
+      color: #f33;
+      text-shadow:
+        0 0 6px rgba(255,60,60,.75),
+        0 0 18px rgba(255,60,60,.35),
+        0 0 36px rgba(255,60,60,.15);
+      filter: saturate(1.1);
+      user-select: none;
+    }
+    .bar { position: relative; height: 10px; background: #0f1215; border:1px solid rgba(255,255,255,.06);
+      border-radius: 999px; overflow:hidden; margin-top: 10px; }
+    .bar > span {
+      position:absolute; left:0; top:0; bottom:0; width:0%;
+      background: linear-gradient(90deg, #f33, #ff9800, #ffd400, #a8e063, #00c853);
+      transition: width .3s ease;
+    }
+
+    .controls { margin-top: 14px; display:flex; gap:10px; flex-wrap: wrap; }
+    .btn { padding: 12px 14px; border: 0; border-radius: 12px;
+      font-weight: 700; font-size: 16px; color:#0b0d10; background:#e0e3e7; }
+    .btn.primary { background: #2b82ff; color: #fff; }
+    .btn:disabled { opacity:.6; filter: grayscale(.2); }
+    .card { background: var(--ui-card); border: 1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 12px; margin-top: 12px; }
+    label { font-size:.9rem; color: var(--ui-muted); display:block; margin-bottom:6px; }
+    input, select { width:100%; font-size:16px; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.08); background:#0e1115; color:#e6e6e6; }
+    .status { margin-top: 10px; color: var(--ui-muted); text-align:center; font-size:.92rem; }
+    .hint { color: var(--ui-muted); font-size:.85rem; margin-top:8px; text-align:center; }
+    .grow { flex: 1; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hour Clock — 1000 / 9999</h1>
+
+  <div class="clock-frame">
+    <div class="achievement" id="achv"><i class="star"></i><span>Completed!</span></div>
+    <div class="clock-screen clock-glass">
+      <div class="digit" id="display">0000:00:00</div>
+      <div class="bar"><span id="progress"></span></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn primary" id="startBtn">Start</button>
+    <button class="btn" id="stopBtn" disabled>Stop</button>
+    <button class="btn" id="resetBtn">Reset</button>
+    <button class="btn" id="preset1000">Preset 1000h</button>
+    <button class="btn" id="preset9999">Preset 9999h</button>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <div class="grow">
+        <label for="mode">Mode</label>
+        <select id="mode">
+          <option value="down">down</option>
+          <option value="up">up</option>
+        </select>
+      </div>
+      <div class="grow">
+        <label for="baseline">Start at (hours)</label>
+        <input id="baseline" type="number" step="0.001" min="0" placeholder="1000">
+      </div>
+      <button class="btn" id="applyBtn">Apply</button>
+      <button class="btn" id="clearStarBtn">Clear Star</button>
+    </div>
+    <div class="hint">Down mode color travel: near baseline ⇒ <b style="color:#f33">red</b>, toward 0 ⇒ orange → yellow → <b style="color:#00c853">green</b>. Star appears when a preset reaches 0:00:00.</div>
+  </div>
+
+  <div class="status" id="status">Stopped | Mode: down | Baseline: 1000 h | Elapsed: 0.0000 h</div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js'));
+  }
+</script>
+</body>
+</html>
